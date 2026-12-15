@@ -4,7 +4,6 @@ Usage:  python experiments/plot_exp3.py RESULTS_DIR
 Writes into RESULTS_DIR:
   exp3_time.png          time to compute Q vs N (log), Pauli-basis vs proposed, per mixer
   exp3_memory.png        peak memory of computing Q vs N (log)
-  exp3_unknowns.png      number of unknown coefficients, 4^N vs N (log)
   exp3_correctness.csv   per (N, mixer): eps_C, eps_M, H_eff check, Pauli commutant
                          dimension, distance of the proposed Q from the Pauli solution space
 If exp3_end_to_end.csv (from exp3_end_to_end.py) is present, also:
@@ -60,11 +59,6 @@ def fmt_time2(v):
     if v >= 1e-3:
         return f"{_sig2(v*1e3)} ms"
     return f"{_sig2(v*1e6)} µs"
-
-
-def fmt_pow10(v, _=None):
-    e = int(round(np.log10(v))) if v > 0 else 0
-    return f"$10^{{{e}}}$" if abs(np.log10(v) - e) < 1e-9 else ""
 
 
 def series(ax, D, value, mixers):
@@ -178,17 +172,6 @@ def main(argv=None):
            title="Q computation memory")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2, fontsize=7)
     save(fig, os.path.join(a.res_dir, "exp3_memory.png"))
-
-    fig, ax = plt.subplots(figsize=(3.5, 2.8))
-    Ns = np.arange(int(D.N.min()), int(D.N.max()) + 1)
-    ax.plot(Ns, 4.0 ** Ns, color=PAULI, lw=1.4, label=r"Pauli-basis method ($4^N$)")
-    ax.plot(Ns, Ns, color=PROP, lw=1.4, ls="--", label=r"Proposed method ($N$)")
-    ax.set_yscale("log")
-    ax.yaxis.set_major_formatter(FuncFormatter(fmt_pow10))
-    ax.set(xlabel="Receive antennas N (qubits)", ylabel="Unknown coefficients",
-           title="Unknowns in the Q computation")
-    ax.legend(loc="upper left")
-    save(fig, os.path.join(a.res_dir, "exp3_unknowns.png"))
 
     agg = {"eps_C": "max", "eps_M": "max", "heff_ok": "min", "commutant_dim": "first",
            "q_in_commutant": "max", "time_s": "median", "peak_bytes": "median", "unknowns": "first"}
