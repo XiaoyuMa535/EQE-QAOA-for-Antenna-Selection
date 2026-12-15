@@ -64,7 +64,7 @@ QAOA at N=12).
 | Script | What it does |
 |---|---|
 | `experiments/exp2_resources.py OUT_DIR [--parts A B] [options]` | Part A (analytic): qubits vs N (L = 2, 3, 4, N up to 64) and vs L (N = 16), state-vector memory 16*2^N vs 16*2^m. Part B (measured): peak memory of one expectation+gradient evaluation, original QAOA up to `--full-max-N` (20), EQE-QAOA up to N = 32 |
-| `experiments/plot_exp2.py OUT_DIR [--L 3]` | `exp2_resources.png` (a) qubits vs N, (b) qubits vs L, (c) memory vs N; `exp2_memory_summary.csv` |
+| `experiments/plot_exp2.py OUT_DIR [--L 3] [--N-bars ...]` | `exp2_resources.png`: (a) grouped bars of qubits vs N (L=3), (b) EQE-QAOA qubits vs L at N=16 (original = 16, dashed), (c) measured peak memory vs N (log); `exp2_memory_summary.csv` |
 
 ```
 python experiments/exp2_resources.py results/exp2
