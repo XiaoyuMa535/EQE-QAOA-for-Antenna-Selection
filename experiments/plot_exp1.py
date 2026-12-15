@@ -2,7 +2,8 @@
 
 Usage:  python experiments/plot_exp1.py RESULTS_DIR [P]
   RESULTS_DIR  folder holding exp1_A_snr.csv, exp1_B_N.csv, exp1_C_L.csv, exp1_D_p.csv
-  P            QAOA depth shown in panels (a)-(c) (default 3)
+  P            QAOA depth shown in panels (a)-(c) (default: the depth they were run to)
+Fixed parameters in the panel titles are read from the data.
 Writes into RESULTS_DIR:
   exp1_performance.png   (a) SNR, (b) N, (c) L -> mean sum capacity; (d) p -> approx. ratio
   exp1_summary.csv       mean, std, n, 95 % CI for every method and x value
@@ -49,9 +50,24 @@ def draw(ax, s, xcol, shown=SHOWN):
     ax.margins(x=0.04)
 
 
-def main(res_dir, P=3):
+def fixed(df, cols):
+    """'N=12, L=3, ...' for the columns that take a single value in df."""
+    parts = []
+    for c, fmt in cols:
+        v = df[c].unique()
+        if len(v) == 1:
+            parts.append(fmt.format(v[0]))
+    return ", ".join(parts)
+
+
+COLS = [("N", "N={}"), ("L", "L={}"), ("K", "K={}"), ("snr_db", "{:g} dB")]
+
+
+def main(res_dir, P=None):
     D = {k: pd.read_csv(os.path.join(res_dir, f"exp1_{k}.csv")) for k in ("A_snr", "B_N", "C_L", "D_p")}
     n = D["A_snr"].instance.nunique()
+    if P is None:
+        P = int(D["A_snr"].p.max())
 
     plt.rcParams.update({"font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9,
                          "legend.fontsize": 8, "xtick.labelsize": 7, "ytick.labelsize": 7,
@@ -64,17 +80,17 @@ def main(res_dir, P=3):
     s = summarise(D["A_snr"], "snr_db", "E_cap", P); tables.append(s.assign(sweep="A_snr", metric="E_cap"))
     draw(axs[0, 0], s, "snr_db")
     axs[0, 0].set(xlabel="SNR ρ (dB)", ylabel="Sum capacity (nats/s/Hz)",
-                  title=f"Capacity vs SNR (N=8, L=3, K=2, p={P})")
+                  title=f"Capacity vs SNR ({fixed(D['A_snr'], COLS)}, p={P})")
 
     s = summarise(D["B_N"], "N", "E_cap", P); tables.append(s.assign(sweep="B_N", metric="E_cap"))
     draw(axs[0, 1], s, "N")
     axs[0, 1].set(xlabel="Receive antennas N", ylabel="Sum capacity (nats/s/Hz)",
-                  title=f"Capacity vs N (L=3, K=2, 10 dB, p={P})")
+                  title=f"Capacity vs N ({fixed(D['B_N'], COLS)}, p={P})")
 
     s = summarise(D["C_L"], "L", "E_cap", P); tables.append(s.assign(sweep="C_L", metric="E_cap"))
     draw(axs[1, 0], s, "L")
     axs[1, 0].set(xlabel="RF chains L", ylabel="Sum capacity (nats/s/Hz)",
-                  title=f"Capacity vs L (N=10, K=2, 10 dB, p={P})")
+                  title=f"Capacity vs L ({fixed(D['C_L'], COLS)}, p={P})")
     axs[1, 0].set_xticks(sorted(D["C_L"].L.unique()))
 
     s = summarise(D["D_p"], "p", "approx_ratio"); tables.append(s.assign(sweep="D_p", metric="approx_ratio"))
@@ -84,7 +100,7 @@ def main(res_dir, P=3):
                   [flat.assign(p=p) for p in range(1, pmax + 1)])    # classical: flat reference lines
     draw(axs[1, 1], s, "p")
     axs[1, 1].set(xlabel="QAOA depth p", ylabel="Approximation ratio E[C]/C*",
-                  title="Ratio vs depth (N=8, L=3, K=2, 10 dB)")
+                  title=f"Ratio vs depth ({fixed(D['D_p'], COLS)})")
     axs[1, 1].set_xticks(range(1, pmax + 1))
 
     for ax, letter in zip(axs.flat, "abcd"):
@@ -103,4 +119,4 @@ def main(res_dir, P=3):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    main(a[0], int(a[1]) if len(a) > 1 else 3)
+    main(a[0], int(a[1]) if len(a) > 1 else None)

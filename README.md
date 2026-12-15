@@ -35,20 +35,26 @@ Run from this folder (Windows: same commands in a terminal with the Python that 
 
 | Script | What it does |
 |---|---|
-| `experiments/exp1_performance.py OUT_DIR [N_INSTANCES=100] [N_WORKERS=2]` | Exp 1 sweeps A (SNR), B (N), C (L), D (depth p); writes `exp1_A_snr.csv` ... `exp1_D_p.csv`, one row per (channel, method, p) |
-| `experiments/plot_exp1.py OUT_DIR [P=3]` | reads those CSVs, writes `exp1_performance.png` and `exp1_summary.csv` (mean, std, n, 95 % CI) |
+| `experiments/exp1_performance.py OUT_DIR [options]` | Exp 1 sweeps A (SNR), B (N), C (L), D (depth p); writes `exp1_A_snr.csv` ... `exp1_D_p.csv` (one row per channel, method, p) and `exp1_config.json`. `--help` lists the options |
+| `experiments/plot_exp1.py OUT_DIR [P]` | reads those CSVs, writes `exp1_performance.png` and `exp1_summary.csv` (mean, std, n, 95 % CI); titles are read from the data |
 
 ```
-python experiments/exp1_performance.py results/exp1 100 4
+python experiments/exp1_performance.py results/exp1 --instances 100 --workers 4
 python experiments/plot_exp1.py results/exp1
 ```
 
-Exp 1 defaults: N=8, L=3, K=2, 10 dB, p=3, i.i.d. Rayleigh, pairwise cost for
-QAOA (all methods scored with the exact capacity), ring XY mixer in brickwork
-form. Original QAOA (N qubits, full space) and EQE-QAOA (m qubits) are
-optimised separately from identical starting parameters; their results agree
-to about 1e-9. EQE-RX belongs to Exp 4/5 (`VARIANTS` in the script switches it
-back on). Seeds are fixed per (sweep, point, instance), so reruns give the
-same numbers. With 100 instances the four sweeps take roughly 35 min on one core,
-mostly original QAOA at N = 14, 16 (about 14 s per instance at N = 16 against
-0.3 s for EQE-QAOA); N_WORKERS spreads instances over processes.
+Exp 1 defaults: N=12, L=3, K=3, 10 dB, p=6; sweeps SNR -10..20 dB, N 6..16,
+L 3..6, p 1..10. i.i.d. Rayleigh, pairwise cost for QAOA (all methods scored
+with the exact capacity), ring XY mixer in brickwork form. Original QAOA
+(N qubits, full space) and EQE-QAOA (m qubits) are optimised separately from
+identical starting parameters; their results agree to about 1e-8. EQE-RX
+belongs to Exp 4/5 (`--variants qaoa eqe rx_remap rx_penalty` adds it). Seeds
+are fixed per (sweep, point, instance), so reruns give the same numbers.
+
+Runtime per instance at p=6 (smoke test): original QAOA about 7 s at N=12,
+27 s at N=14 and 100 s at N=16; EQE-QAOA under 2 s for every N. All four sweeps
+with 100 instances take roughly 7 h on one core, mostly original QAOA at
+N=14, 16. `--workers` spreads instances over processes;
+`--qaoa-max-N 12` skips original QAOA above N=12 (EQE-QAOA still runs) and
+cuts the total to roughly 4 h on one core (A, C and D still run original
+QAOA at N=12).
