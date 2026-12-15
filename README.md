@@ -59,18 +59,17 @@ N=14, 16. `--workers` spreads instances over processes;
 cuts the total to roughly 4 h on one core (A, C and D still run original
 QAOA at N=12).
 
-### Exp 2: resource efficiency (original QAOA vs EQE-QAOA)
+### Exp 2: quantum resource efficiency (qubits and memory)
 
 | Script | What it does |
 |---|---|
-| `experiments/exp2_resources.py OUT_DIR [--parts A B] [options]` | Part A (analytic): qubits vs N and L, state-vector memory. Part B (timed, one process, one BLAS thread): preprocessing time of every step, time of one expectation+gradient evaluation, measured peak memory; original QAOA up to `--full-max-N` (20), EQE-QAOA up to N=32 |
-| `experiments/plot_exp2.py OUT_DIR [--L 3] [--N-table 12]` | `exp2_resources.png` (4 panels), `exp2_preprocessing.csv` (step-by-step times at N=12), `exp2_timing_summary.csv` |
+| `experiments/exp2_resources.py OUT_DIR [--parts A B] [options]` | Part A (analytic): qubits vs N (L = 2, 3, 4, N up to 64) and vs L (N = 16), state-vector memory 16*2^N vs 16*2^m. Part B (measured): peak memory of one expectation+gradient evaluation, original QAOA up to `--full-max-N` (20), EQE-QAOA up to N = 32 |
+| `experiments/plot_exp2.py OUT_DIR [--L 3]` | `exp2_resources.png` (a) qubits vs N, (b) qubits vs L, (c) memory vs N; `exp2_memory_summary.csv` |
 
 ```
 python experiments/exp2_resources.py results/exp2
 python experiments/plot_exp2.py results/exp2
 ```
 
-Part A takes seconds. Part B takes a few minutes (dominated by original QAOA at
-N=18, 20) and its times are only meaningful on an otherwise idle machine; run
-it again with `--parts B` when nothing else is using the CPU.
+No runtime is measured, so Exp 2 can run next to other jobs. Part A takes
+seconds, Part B a few minutes (mostly original QAOA at N = 18, 20).

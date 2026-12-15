@@ -1,39 +1,35 @@
-"""Exp 2: resource efficiency of EQE-QAOA vs original QAOA (ideal simulation).
+"""Exp 2: quantum resource efficiency of EQE-QAOA vs original QAOA.
 
-Part A (analytic, seconds):  qubits and state-vector memory
+Compares qubit count and memory only (no runtime).
+
+Part A (analytic, seconds):
   - qubits vs N for L in --L-qubits (N up to --N-max-analytic)
   - qubits vs L at N = --N-fixed
   - state-vector memory 16 * 2^N (original) vs 16 * 2^m (EQE), complex128
-Part B (timed, single process, one BLAS thread):
-  for N in --N-list, --instances channel realisations each (L, K, SNR, p as Exp 1):
-  - EQE-QAOA preprocessing: Q (null space of D), H_eff (direct enumeration of the
-    C(N,L) feasible states), V (code lookup), H~_C (cost on feasible states),
-    H~_M (reduced XY transition pairs)
-  - original QAOA preprocessing: cost vector over 2^N states, full XY transition pairs
-  - one expectation+gradient evaluation (= one optimiser iteration) at random
-    parameters, median of --repeats calls
-  - peak traced memory of one evaluation (tracemalloc)
-  Original QAOA is timed only for N <= --full-max-N.
+Part B (measured, a few minutes):
+  - peak traced memory (tracemalloc) of one expectation+gradient evaluation of
+    the state-vector simulators, for N in --N-list and --instances channels;
+    original QAOA only for N <= --full-max-N. Settings as Exp 1 (L, K, SNR, p,
+    ring XY mixer in brickwork form, pairwise cost). The peak exceeds the bare
+    state vector because the gradient keeps the p intermediate states.
 
-Timing is only meaningful on an otherwise idle machine. Run Part A at any
-time (--parts A); run Part B when nothing else is using the CPU.
+Memory does not depend on CPU load, so this can run next to other jobs.
 
 Usage:
   python experiments/exp2_resources.py OUT_DIR [--parts A B] [--N-list 6 8 ... 32]
-         [--full-max-N 20] [--instances 5] [--repeats 5] [--L 3] [--K 3] [--snr 10] [--p 6]
+         [--full-max-N 20] [--instances 3] [--L 3] [--K 3] [--snr 10] [--p 6]
 """
 import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
            "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ.setdefault(_v, "1")
-import sys, json, time, argparse, tracemalloc
+import sys, json, argparse, tracemalloc
 from math import comb, ceil, log2
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 import pandas as pd
 import eqe_as as E
-from eqe_as.qaoa import _PairLayer, _edge_pairs_full, _edge_pairs_reduced
 
 
 def m_qubits(N, L):
@@ -58,23 +54,12 @@ def part_a(a):
     print(f"Part A: {len(df)} rows written", flush=True)
 
 
-def _timed(fn, *args):
-    t0 = time.perf_counter()
-    out = fn(*args)
-    return out, time.perf_counter() - t0
-
-
-def _eval_cost(sim, x, repeats):
-    ts = []
-    for _ in range(repeats):
-        t0 = time.perf_counter()
-        sim.value_and_grad(x)
-        ts.append(time.perf_counter() - t0)
+def _peak(sim, x):
     tracemalloc.start()
     sim.value_and_grad(x)
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    return float(np.median(ts)), int(peak)
+    return int(peak)
 
 
 def part_b(a):
@@ -87,54 +72,29 @@ def part_b(a):
             edges = E.mixer_edges(N, "ring")
             x = np.r_[rng.uniform(-1, 1, a.p), rng.uniform(-1, 1, a.p)]
             base = dict(N=N, L=a.L, K=a.K, snr_db=a.snr, p=a.p, instance=inst)
-
-            # ---- EQE-QAOA preprocessing
-            (A_null, _), t_Q = _timed(lambda: E.proposed_Q(E.xy_transition_vectors(N, edges)))
-            z_feas, t_Heff = _timed(E.feasible_states, N, a.L)
-            _, t_V = _timed(lambda: {int(z): r for r, z in enumerate(z_feas)})
-            X = E.int_to_bits(z_feas, N)
-            coeffs, t_c = _timed(E.pairwise_coefficients, G, snr)
-            f_feas, t_HC = _timed(lambda: E.cost_values(G, snr, X, "pairwise", coeffs))
-            t_HC += t_c
+            z_feas = E.feasible_states(N, a.L)
+            coeffs = E.pairwise_coefficients(G, snr)
+            f_feas = E.cost_values(G, snr, E.int_to_bits(z_feas, N), "pairwise", coeffs)
             _, scale = E.cost_scale(f_feas[: min(200, len(f_feas))])
-            layers, t_HM = _timed(lambda: [_PairLayer([_edge_pairs_reduced(z_feas, e) for e in lay])
-                                           for lay in E.brickwork_layers(edges)])
-            eqe = E.EQEQAOA(N, a.L, edges, f_feas, scale, "trotter")
-            eqe.factors = layers
-            t_eval, peak = _eval_cost(eqe, x, a.repeats)
-            rows.append({**base, "method": "eqe", "qubits": eqe.m, "dim": 2 ** eqe.m, "M": len(z_feas),
-                         "t_Q": t_Q, "t_Heff": t_Heff, "t_V": t_V, "t_HC": t_HC, "t_HM": t_HM,
-                         "t_pre": t_Q + t_Heff + t_V + t_HC + t_HM, "t_eval": t_eval,
-                         "peak_bytes": peak, "state_bytes": 16 * 2 ** eqe.m})
 
-            # ---- original QAOA
+            eqe = E.EQEQAOA(N, a.L, edges, f_feas, scale, "trotter")
+            rows.append({**base, "method": "eqe", "qubits": eqe.m, "dim": 2 ** eqe.m, "M": len(z_feas),
+                         "state_bytes": 16 * 2 ** eqe.m, "peak_bytes": _peak(eqe, x)})
             if N <= a.full_max_N:
-                Xall, t_bits = _timed(E.int_to_bits, np.arange(1 << N), N)
-                f_full, t_HCf = _timed(lambda: E.cost_values(G, snr, Xall, "pairwise", coeffs))
-                t_HCf += t_bits + t_c
-                layers_f, t_HMf = _timed(lambda: [_PairLayer([_edge_pairs_full(N, e) for e in lay])
-                                                  for lay in E.brickwork_layers(edges)])
-                full = E.FullQAOA.__new__(E.FullQAOA)          # assemble without rebuilding
-                full.N, full.L = N, a.L
-                full.f_basis = f_full
-                full.score = f_full / scale
-                full.psi0 = E.dicke_state_full(N, a.L)
-                full.factors = layers_f
-                t_eval_f, peak_f = _eval_cost(full, x, a.repeats)
+                f_full = E.cost_values(G, snr, E.int_to_bits(np.arange(1 << N), N), "pairwise", coeffs)
+                full = E.FullQAOA(N, a.L, edges, f_full, scale, "trotter")
                 rows.append({**base, "method": "qaoa", "qubits": N, "dim": 2 ** N, "M": len(z_feas),
-                             "t_Q": 0.0, "t_Heff": 0.0, "t_V": 0.0, "t_HC": t_HCf, "t_HM": t_HMf,
-                             "t_pre": t_HCf + t_HMf, "t_eval": t_eval_f,
-                             "peak_bytes": peak_f, "state_bytes": 16 * 2 ** N})
-                del full, layers_f, f_full, Xall
-        last = [r for r in rows if r["N"] == N]
-        msg = ", ".join(f"{m}: eval {np.median([r['t_eval'] for r in last if r['method']==m])*1e3:.1f} ms"
-                        for m in ("qaoa", "eqe") if any(r["method"] == m for r in last))
+                             "state_bytes": 16 * 2 ** N, "peak_bytes": _peak(full, x)})
+                del full, f_full
+        last = pd.DataFrame([r for r in rows if r["N"] == N])
+        msg = ", ".join(f"{m}: peak {last[last.method == m].peak_bytes.median()/1e6:.2f} MB"
+                        for m in ("qaoa", "eqe") if (last.method == m).any())
         print(f"Part B: N={N} done ({msg})", flush=True)
-        pd.DataFrame(rows).to_csv(os.path.join(a.out_dir, "exp2_B_timing.csv"), index=False)
+        pd.DataFrame(rows).to_csv(os.path.join(a.out_dir, "exp2_B_memory.csv"), index=False)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Exp 2: resource efficiency")
+    ap = argparse.ArgumentParser(description="Exp 2: qubit count and memory")
     ap.add_argument("out_dir")
     ap.add_argument("--parts", nargs="+", default=["A", "B"], choices=["A", "B"])
     ap.add_argument("--L", type=int, default=3)
@@ -146,8 +106,7 @@ def main(argv=None):
     ap.add_argument("--N-fixed", type=int, default=16)
     ap.add_argument("--N-list", type=int, nargs="+", default=[6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32])
     ap.add_argument("--full-max-N", type=int, default=20)
-    ap.add_argument("--instances", type=int, default=5)
-    ap.add_argument("--repeats", type=int, default=5)
+    ap.add_argument("--instances", type=int, default=3)
     a = ap.parse_args(argv)
     os.makedirs(a.out_dir, exist_ok=True)
     with open(os.path.join(a.out_dir, "exp2_config.json"), "w") as fh:
