@@ -7,3 +7,4 @@ from .subspace import (feasible_states, n_reduced_qubits, rank_colex, unrank_col
                        effective_subspace_scan, reduced_xy_mixer)
 from .qaoa import FullQAOA, EQEQAOA, EQEQAOA_RX, optimize, optimize_layerwise, cost_scale
 from .metrics import evaluate, feasible_distribution, tvd
+from . import experiment

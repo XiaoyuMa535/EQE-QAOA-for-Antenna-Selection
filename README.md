@@ -28,3 +28,24 @@ feasible subsets. With `mixer_mode='trotter'` every XY factor commutes with Q, s
 FullQAOA and EQEQAOA remain exactly equivalent and match the circuits.
 
 Run the self-check: `python3 tests/check_core.py`
+
+## Experiments
+
+Run from this folder (Windows: same commands in a terminal with the Python that has the packages above).
+
+| Script | What it does |
+|---|---|
+| `experiments/exp1_performance.py OUT_DIR [N_INSTANCES=100] [N_WORKERS=2]` | Exp 1 sweeps A (SNR), B (N), C (L), D (depth p); writes `exp1_A_snr.csv` ... `exp1_D_p.csv`, one row per (channel, method, p) |
+| `experiments/plot_exp1.py OUT_DIR [P=3]` | reads those CSVs, writes `exp1_performance.png` and `exp1_summary.csv` (mean, std, n, 95 % CI) |
+
+```
+python experiments/exp1_performance.py results/exp1 100 4
+python experiments/plot_exp1.py results/exp1
+```
+
+Exp 1 defaults: N=8, L=3, K=2, 10 dB, p=3, i.i.d. Rayleigh, pairwise cost for
+QAOA (all methods scored with the exact capacity), ring XY mixer in brickwork
+form, EQE-RX invalid codes remapped (penalty variant also stored as
+`rx_penalty`). Seeds are fixed per (sweep, point, instance), so reruns give the
+same numbers. With 100 instances the four sweeps take roughly 15-20 min on one
+core; N_WORKERS spreads instances over processes.
