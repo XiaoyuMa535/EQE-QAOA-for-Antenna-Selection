@@ -58,3 +58,19 @@ N=14, 16. `--workers` spreads instances over processes;
 `--qaoa-max-N 12` skips original QAOA above N=12 (EQE-QAOA still runs) and
 cuts the total to roughly 4 h on one core (A, C and D still run original
 QAOA at N=12).
+
+### Exp 2: resource efficiency (original QAOA vs EQE-QAOA)
+
+| Script | What it does |
+|---|---|
+| `experiments/exp2_resources.py OUT_DIR [--parts A B] [options]` | Part A (analytic): qubits vs N and L, state-vector memory. Part B (timed, one process, one BLAS thread): preprocessing time of every step, time of one expectation+gradient evaluation, measured peak memory; original QAOA up to `--full-max-N` (20), EQE-QAOA up to N=32 |
+| `experiments/plot_exp2.py OUT_DIR [--L 3] [--N-table 12]` | `exp2_resources.png` (4 panels), `exp2_preprocessing.csv` (step-by-step times at N=12), `exp2_timing_summary.csv` |
+
+```
+python experiments/exp2_resources.py results/exp2
+python experiments/plot_exp2.py results/exp2
+```
+
+Part A takes seconds. Part B takes a few minutes (dominated by original QAOA at
+N=18, 20) and its times are only meaningful on an otherwise idle machine; run
+it again with `--parts B` when nothing else is using the CPU.
