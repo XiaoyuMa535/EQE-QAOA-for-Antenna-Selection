@@ -16,6 +16,23 @@ def mixer_edges(N, topology="ring"):
     raise ValueError(topology)
 
 
+def brickwork_layers(edges):
+    """Greedy edge colouring: each layer holds qubit-disjoint (commuting) edges.
+
+    Ring with even N -> 2 layers, odd N -> 3 layers. Used for the circuit
+    (Trotterised) form of the XY mixer.
+    """
+    layers = []
+    for e in edges:
+        for lay in layers:
+            if all(set(e).isdisjoint(f) for f in lay):
+                lay.append(e)
+                break
+        else:
+            layers.append([e])
+    return layers
+
+
 def full_xy_mixer(N, edges):
     dim = 1 << N
     z = np.arange(dim, dtype=np.int64)
