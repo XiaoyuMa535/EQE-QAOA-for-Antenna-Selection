@@ -107,3 +107,5 @@ python experiments/plot_exp4.py results/exp4
 Needs qiskit 2.x and qiskit-ibm-runtime (for the fake backend). Single worker:
 roughly half an hour to an hour, mostly the 8-qubit dense mixer of EQE-QAOA at
 N = 12; `--configs 6,2 8,2 6,3 8,3` keeps it to a few minutes.
+`experiments/exp4_compiled.ipynb` runs the same experiment and plots from Jupyter
+(parameters in one cell, figures and summary tables shown inline).
