@@ -7,7 +7,9 @@ ring XY mixer in brickwork form, RX invalid codes remapped):
   C  L    in {2, 3, 4, 5}                  (N=10)
   D  p    in {1, ..., 6}                   (N=8, L=3)
 Each point uses the same seeds across methods; QAOA = EQE-QAOA in ideal
-simulation (exact equivalence), so only EQE-QAOA is simulated.
+simulation (exact equivalence), so only EQE-QAOA is simulated. EQE-RX is a
+hardware-oriented variant and is evaluated in Exp 4/5, not here (set
+VARIANTS = ("eqe", "rx_remap", "rx_penalty") to include it).
 
 Usage:  python experiments/exp1_performance.py OUT_DIR [N_INSTANCES] [N_WORKERS]
 """
@@ -26,12 +28,14 @@ SWEEPS = {
     "D_p":   [dict(DEFAULT, P_max=6)],
 }
 SWEEP_ID = {k: i for i, k in enumerate(SWEEPS)}
+VARIANTS = ("eqe",)
 
 
 def _job(args):
     sweep, point_idx, inst, cfg = args
     seed = [2026, SWEEP_ID[sweep], point_idx, inst]       # reproducible, method-independent
-    rows = run_instance(cfg["N"], cfg["L"], cfg["K"], cfg["snr_db"], cfg["P_max"], seed)
+    rows = run_instance(cfg["N"], cfg["L"], cfg["K"], cfg["snr_db"], cfg["P_max"], seed,
+                        variants=VARIANTS)
     for r in rows:
         r.update(sweep=sweep, point=point_idx, instance=inst, seed=json.dumps(seed))
         r["params"] = json.dumps(r.get("params", []))

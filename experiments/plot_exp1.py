@@ -24,7 +24,7 @@ METHODS = [  # key, label, colour, marker, linestyle
     ("rx_penalty", "EQE-RX (penalty)", "#56B4E9", "v", "--"),
     ("random", "Random", "#A0A0A0", "x", "-."),
 ]
-SHOWN = ("exhaustive", "greedy", "eqe", "rx_remap", "random")   # add "rx_penalty" for the ablation
+SHOWN = ("exhaustive", "greedy", "eqe", "random")   # add "rx_remap" / "rx_penalty" if they were run
 CLASSICAL = ("exhaustive", "greedy", "random")
 
 
@@ -42,7 +42,7 @@ def draw(ax, s, xcol, shown=SHOWN):
         if key not in shown or d.empty:
             continue
         ax.errorbar(d[xcol], d["mean"], yerr=d["ci95"], color=col, marker=mk, ls=ls, ms=4,
-                    lw=1.5 if key in ("eqe", "rx_remap") else 1.0, capsize=2, label=label)
+                    lw=1.6 if key == "eqe" else 1.0, capsize=2, label=label)
     ax.margins(x=0.04)
 
 
