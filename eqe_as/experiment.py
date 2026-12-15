@@ -11,7 +11,7 @@ from .baselines import greedy
 from .cost import cost_values
 from .mixer import mixer_edges
 from .subspace import feasible_states
-from .qaoa import EQEQAOA, EQEQAOA_RX, cost_scale, optimize_layerwise
+from .qaoa import FullQAOA, EQEQAOA, EQEQAOA_RX, cost_scale, optimize_layerwise
 
 
 def best_of_shots(probs, decode, cap_feas, shots):
@@ -25,9 +25,15 @@ def best_of_shots(probs, decode, cap_feas, shots):
 
 
 def run_instance(N, L, K, snr_db, P_max, seed, cost_kind="pairwise",
-                 topology="ring", mixer_mode="trotter", variants=("eqe", "rx_remap", "rx_penalty"),
+                 topology="ring", mixer_mode="trotter", variants=("qaoa", "eqe"),
                  restarts=4, shots=(100,), corr=0.0, n_scale_samples=200):
-    """Returns a list of dict rows: one per (method, p) plus the classical baselines."""
+    """Returns a list of dict rows: one per (method, p) plus the classical baselines.
+
+    variants: any of "qaoa" (original QAOA, N qubits), "eqe" (EQE-QAOA, m qubits),
+    "rx_remap", "rx_penalty". "qaoa" and "eqe" share the optimiser seed, so they
+    start from identical parameters and, being exactly equivalent, should give
+    the same result up to floating-point error.
+    """
     rng = np.random.default_rng(seed)
     G = rayleigh_channel(N, K, rng, corr)
     snr = db2lin(snr_db)
@@ -51,15 +57,21 @@ def run_instance(N, L, K, snr_db, P_max, seed, cost_kind="pairwise",
     idx = rng.choice(len(zf), size=min(n_scale_samples, len(zf)), replace=False)
     _, scale = cost_scale(f_feas[idx])
     sims = {}
+    if "qaoa" in variants:
+        Xall = int_to_bits(np.arange(1 << N), N)
+        f_full = cost_values(G, snr, Xall, cost_kind)
+        sims["qaoa"] = FullQAOA(N, L, mixer_edges(N, topology), f_full, scale, mixer_mode)
     if "eqe" in variants:
         sims["eqe"] = EQEQAOA(N, L, mixer_edges(N, topology), f_feas, scale, mixer_mode)
     if "rx_remap" in variants:
         sims["rx_remap"] = EQEQAOA_RX(N, L, f_feas, scale, "remap")
     if "rx_penalty" in variants:
         sims["rx_penalty"] = EQEQAOA_RX(N, L, f_feas, scale, "penalty")
+    opt_seed = {"qaoa": 0, "eqe": 0, "rx_remap": 1, "rx_penalty": 2}
     for name, sim in sims.items():
+        rng_opt = np.random.default_rng(list(np.atleast_1d(seed)) + [99, opt_seed[name]])
         t0 = time.perf_counter()
-        res = optimize_layerwise(sim, P_max, rng, restarts=restarts)
+        res = optimize_layerwise(sim, P_max, rng_opt, restarts=restarts)
         dt = time.perf_counter() - t0
         for P, (th, _) in res.items():
             pr = sim.probs(th)
@@ -68,7 +80,8 @@ def run_instance(N, L, K, snr_db, P_max, seed, cost_kind="pairwise",
             e = float(pr @ caps)
             row = {**base, "method": name, "p": P, "E_cap": e, "approx_ratio": e / c_opt,
                    "p_optimal": float(pr[valid & (np.abs(caps - c_opt) < 1e-9)].sum()),
-                   "p_feasible": float(pr[valid].sum()), "time_s": dt, "m": sim.m, "M": sim.M,
+                   "p_feasible": float(pr[valid].sum()), "time_s": dt, "qubits": sim.N if name == "qaoa" else sim.m,
+                   "M": len(zf),
                    "params": np.round(th, 8).tolist()}
             for S in shots:
                 row[f"best_of_{S}"] = best_of_shots(pr, sim.decode, cap, S)

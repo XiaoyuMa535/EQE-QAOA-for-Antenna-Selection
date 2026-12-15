@@ -6,10 +6,11 @@ ring XY mixer in brickwork form, RX invalid codes remapped):
   B  N    in {6, 8, 10, 12, 14, 16}        (L=3)
   C  L    in {2, 3, 4, 5}                  (N=10)
   D  p    in {1, ..., 6}                   (N=8, L=3)
-Each point uses the same seeds across methods; QAOA = EQE-QAOA in ideal
-simulation (exact equivalence), so only EQE-QAOA is simulated. EQE-RX is a
-hardware-oriented variant and is evaluated in Exp 4/5, not here (set
-VARIANTS = ("eqe", "rx_remap", "rx_penalty") to include it).
+Each point uses the same channel for every method. Original QAOA (N qubits,
+full space) and EQE-QAOA (m qubits) are optimised separately from identical
+starting parameters; exact equivalence means their curves should coincide.
+EQE-RX is a hardware-oriented variant evaluated in Exp 4/5, not here (add
+"rx_remap", "rx_penalty" to VARIANTS to include it).
 
 Usage:  python experiments/exp1_performance.py OUT_DIR [N_INSTANCES] [N_WORKERS]
 """
@@ -28,7 +29,7 @@ SWEEPS = {
     "D_p":   [dict(DEFAULT, P_max=6)],
 }
 SWEEP_ID = {k: i for i, k in enumerate(SWEEPS)}
-VARIANTS = ("eqe",)
+VARIANTS = ("qaoa", "eqe")
 
 
 def _job(args):

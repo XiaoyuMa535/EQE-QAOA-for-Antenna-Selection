@@ -19,12 +19,13 @@ from scipy import stats
 METHODS = [  # key, label, colour, marker, linestyle
     ("exhaustive", "Exhaustive (optimal)", "#222222", None, "--"),
     ("greedy", "Greedy", "#7F7F7F", "s", ":"),
-    ("eqe", "QAOA = EQE-QAOA", "#0072B2", "o", "-"),
+    ("qaoa", "Original QAOA", "#D55E00", "o", "-"),
+    ("eqe", "EQE-QAOA", "#0072B2", "^", "--"),
     ("rx_remap", "EQE-RX", "#009E73", "^", "-"),
     ("rx_penalty", "EQE-RX (penalty)", "#56B4E9", "v", "--"),
     ("random", "Random", "#A0A0A0", "x", "-."),
 ]
-SHOWN = ("exhaustive", "greedy", "eqe", "random")   # add "rx_remap" / "rx_penalty" if they were run
+SHOWN = ("exhaustive", "greedy", "qaoa", "eqe", "random")   # add "rx_remap" / "rx_penalty" if they were run
 CLASSICAL = ("exhaustive", "greedy", "random")
 
 
@@ -41,8 +42,10 @@ def draw(ax, s, xcol, shown=SHOWN):
         d = s[s.method == key].sort_values(xcol)
         if key not in shown or d.empty:
             continue
-        ax.errorbar(d[xcol], d["mean"], yerr=d["ci95"], color=col, marker=mk, ls=ls, ms=4,
-                    lw=1.6 if key == "eqe" else 1.0, capsize=2, label=label)
+        quantum = key in ("qaoa", "eqe")
+        ax.errorbar(d[xcol], d["mean"], yerr=d["ci95"], color=col, marker=mk, ls=ls,
+                    ms=6 if key == "qaoa" else 4, lw=1.6 if quantum else 1.0, capsize=2, label=label,
+                    mfc="none" if key == "qaoa" else col, zorder=3 if key == "eqe" else 2)
     ax.margins(x=0.04)
 
 

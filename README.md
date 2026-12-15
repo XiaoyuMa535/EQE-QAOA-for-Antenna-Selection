@@ -45,7 +45,10 @@ python experiments/plot_exp1.py results/exp1
 
 Exp 1 defaults: N=8, L=3, K=2, 10 dB, p=3, i.i.d. Rayleigh, pairwise cost for
 QAOA (all methods scored with the exact capacity), ring XY mixer in brickwork
-form. Only EQE-QAOA (= original QAOA in ideal simulation) is run; EQE-RX
-belongs to Exp 4/5 (`VARIANTS` in the script switches it back on). Seeds are fixed per (sweep, point, instance), so reruns give the
-same numbers. With 100 instances the four sweeps take roughly 5-8 min on one
-core; N_WORKERS spreads instances over processes.
+form. Original QAOA (N qubits, full space) and EQE-QAOA (m qubits) are
+optimised separately from identical starting parameters; their results agree
+to about 1e-9. EQE-RX belongs to Exp 4/5 (`VARIANTS` in the script switches it
+back on). Seeds are fixed per (sweep, point, instance), so reruns give the
+same numbers. With 100 instances the four sweeps take roughly 35 min on one core,
+mostly original QAOA at N = 14, 16 (about 14 s per instance at N = 16 against
+0.3 s for EQE-QAOA); N_WORKERS spreads instances over processes.
