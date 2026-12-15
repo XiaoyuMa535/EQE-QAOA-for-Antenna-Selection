@@ -25,7 +25,13 @@ given value; EQE-QAOA still runs there. Runtime per instance at p=6 measured in
 a smoke test: original QAOA about 7 s (N=12), 27 s (N=14), 100 s (N=16);
 EQE-QAOA under 2 s for all N.
 """
-import os, sys, json, time, argparse
+import os
+# One BLAS/OpenMP thread per worker process: with many workers, numpy's default
+# multithreading oversubscribes the CPU and makes the run much slower.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+           "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+import sys, json, time, argparse
 from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
