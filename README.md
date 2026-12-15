@@ -123,3 +123,15 @@ python experiments/plot_exp4.py results/exp4
 
 The IBM account must be saved once with `QiskitRuntimeService.save_account(...)`;
 never put the token in a script or notebook.
+
+## Feasibility study (next paper): hidden symmetry in UAV topology QUBOs
+
+`feasibility/uav_hidden_symmetry.py OUT_DIR [--N 6 8 10] [--snapshots 50] [--workers 4]`
+builds the UAV topology QUBO of Zhang, Emu and Dobre (ICC 2026, arXiv:2601.19724) for
+random / grid / ring / twin-cluster deployments, continuous (Shannon) or MCS-quantised
+link rates and several position jitters, computes the exact automorphism groups of the
+UAV rate matrix (G_node) and of the QUBO (G_qubo), counts the G-orbits on all 2^n
+bitstrings (Burnside) and reports the qubits an X-mixer QAOA could save
+(n - ceil(log2 #orbits)). Writes `uav_symmetry_results.csv`, `uav_symmetry_summary.csv`
+and figures `uav_saved_vs_jitter_*.png`, `uav_saved_vs_N_*.png`. Needs numpy, pandas,
+networkx, matplotlib; a full default run takes a few minutes.
