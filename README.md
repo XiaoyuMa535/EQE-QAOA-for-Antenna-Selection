@@ -91,3 +91,19 @@ python experiments/plot_exp3.py results/exp3
 Timing is only meaningful on an idle machine (run after Exp 1). The Pauli-basis
 method at N = 6 takes about a minute and roughly 1.5 GB per call; each script
 takes several minutes to roughly a quarter of an hour.
+
+### Exp 4: compiled circuit resources (Original QAOA vs EQE-QAOA vs EQE-RX)
+
+| Script | What it does |
+|---|---|
+| `experiments/exp4_compiled.py OUT_DIR [options]` | Builds the three hardware circuits for antenna-selection instances ((N, L) = (6,2), (8,2), (6,3), (8,3), (10,3), (12,3); p = 1, 2, 3; 3 channels) with the ideal optimal angles, transpiles them for `FakeQuebec` (opt level 3, best of seeds 11/23/37/53) and records logical / native 2Q gates, routing overhead, depth, 2Q depth, active qubits and the estimated success probability; also the initial state, one cost layer and one mixer layer compiled on their own. `--eqe-max-m` skips EQE-QAOA's dense mixer above m qubits (default 8) |
+| `experiments/plot_exp4.py OUT_DIR [--p 1] [--main 6,2]` | `exp4_2q_count.png`, `exp4_depth.png`, `exp4_esp.png` (per (N, L) at depth p), `exp4_2q_vs_p.png`, `exp4_breakdown.png` (main (N, L)), `exp4_summary.csv` |
+
+```
+python experiments/exp4_compiled.py results/exp4 --workers 4
+python experiments/plot_exp4.py results/exp4
+```
+
+Needs qiskit 2.x and qiskit-ibm-runtime (for the fake backend). Single worker:
+roughly half an hour to an hour, mostly the 8-qubit dense mixer of EQE-QAOA at
+N = 12; `--configs 6,2 8,2 6,3 8,3` keeps it to a few minutes.
