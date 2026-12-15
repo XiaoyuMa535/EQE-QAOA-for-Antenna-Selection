@@ -73,3 +73,19 @@ python experiments/plot_exp2.py results/exp2
 
 No runtime is measured, so Exp 2 can run next to other jobs. Part A takes
 seconds, Part B a few minutes (mostly original QAOA at N = 18, 20).
+
+### Exp 3: conserved-quantity computation (Pauli-basis vs proposed)
+
+| Script | What it does |
+|---|---|
+| `experiments/exp3_conserved.py OUT_DIR [options]` | For antenna-selection H_C (pairwise, `--cost exact` optional) and ring / complete XY mixers: time and peak memory of computing Q with the Pauli-basis method (4^N unknowns, N = 3..6) and the proposed method (N unknowns, N up to 64); residuals eps_C, eps_M and the H_eff check for N <= 16; Pauli commutant dimension and distance of the proposed Q from it |
+| `experiments/plot_exp3.py OUT_DIR` | `exp3_time.png`, `exp3_memory.png`, `exp3_unknowns.png`, `exp3_correctness.csv` |
+
+```
+python experiments/exp3_conserved.py results/exp3
+python experiments/plot_exp3.py results/exp3
+```
+
+Timing is only meaningful on an idle machine (run after Exp 1). The Pauli-basis
+method at N = 6 takes about a minute and roughly 1.5 GB per call; the whole run
+takes several minutes.
