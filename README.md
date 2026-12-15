@@ -94,18 +94,32 @@ takes several minutes to roughly a quarter of an hour.
 
 ### Exp 4: compiled circuit resources (Original QAOA vs EQE-QAOA vs EQE-RX)
 
+Shared with Exp 5 through `eqe_as/hardware.py` (instances, angles, circuits,
+transpilation, decoding, metrics), so every Exp 4 row is a circuit that Exp 5 runs.
+
 | Script | What it does |
 |---|---|
-| `experiments/exp4_compiled.py OUT_DIR [options]` | Builds the three hardware circuits for antenna-selection instances ((N, L) = (6,2), (8,2), (6,3), (8,3), (10,3), (12,3); p = 1, 2, 3; 3 channels) with the ideal optimal angles, transpiles them for `FakeQuebec` (opt level 3, best of seeds 11/23/37/53) and records logical / native 2Q gates, routing overhead, depth, 2Q depth, active qubits and the estimated success probability; also the initial state, one cost layer and one mixer layer compiled on their own. `--eqe-max-m` skips EQE-QAOA's dense mixer above m qubits (default 8) |
-| `experiments/plot_exp4.py OUT_DIR [--p 1] [--main 6,2]` | `exp4_2q_count.png`, `exp4_depth.png`, `exp4_esp.png` (per (N, L) at depth p), `exp4_2q_vs_p.png`, `exp4_breakdown.png` (main (N, L)), `exp4_summary.csv` |
+| `experiments/exp4_compiled.py OUT_DIR [options]` | Builds the three circuits with the ideal optimal angles for (N, L) = (6,2) (8,2) (12,2) (16,2) (20,2) (24,2) (6,3) (8,3) (10,3), p = 1, 2, 3 channels, and transpiles them for the current `ibm_quebec` (Heron r2, 156 qubits, CZ, fractional RZZ / RX; needs a saved IBM account) or `--backend FakeMarrakesh` (fractional gates emulated); opt level 3, best of seeds 11/23/37/53. Records logical / native 2Q gates, routing overhead, depth, 2Q depth, active qubits, ESP; also the initial state, one cost layer and one mixer layer compiled on their own. EQE-QAOA only up to m = 8 (`--eqe-max-m`) |
+| `experiments/plot_exp4.py OUT_DIR [--p 1] [--main 6,2]` | `exp4_2q_count.png`, `exp4_depth.png`, `exp4_esp.png`, `exp4_2q_vs_p.png`, `exp4_breakdown.png`, `exp4_summary.csv` |
+| `experiments/exp4_compiled.ipynb` | Same run and plots from Jupyter |
 
 ```
-python experiments/exp4_compiled.py results/exp4 --workers 4
+python experiments/exp4_compiled.py results/exp4 --workers 4      # or --backend FakeMarrakesh
 python experiments/plot_exp4.py results/exp4
 ```
 
-Needs qiskit 2.x and qiskit-ibm-runtime (for the fake backend). Single worker:
-roughly half an hour to an hour, mostly the 8-qubit dense mixer of EQE-QAOA at
-N = 12; `--configs 6,2 8,2 6,3 8,3` keeps it to a few minutes.
-`experiments/exp4_compiled.ipynb` runs the same experiment and plots from Jupyter
-(parameters in one cell, figures and summary tables shown inline).
+### Exp 5: IBM hardware, small to large N
+
+| Step | What it does |
+|---|---|
+| `experiments/exp5_hardware.py prepare OUT` | instances, ideal-optimal angles (Original QAOA reuses the EQE-QAOA angles, so no 2^N simulation), transpiled circuits (QPY + manifest), ideal and random-selection metrics. Defaults: the Exp 4 configs, p = 1, 2, 10 channels, `ibm_quebec` with fractional gates, EQE-QAOA only for m <= 5 |
+| `... simulate OUT` | optional local dry run: Aer density matrix with FakeMarrakesh noise, circuits with <= 10 routed qubits only; no QPU |
+| `... submit OUT --pilot` | first channel of the first (N, L) only; waits and prints the QPU seconds used and the estimate for all circuits |
+| `... submit OUT` | SamplerV2 in a Batch, one job per (N, L), 4096 shots, DD and twirling off; job IDs in `jobs.json` |
+| `... fetch OUT` | downloads finished jobs (run as often as needed), records QPU usage |
+| `... analyze OUT` | feasibility, approximation ratio (raw and post-selected), P(optimal), best of shots, retained gain over random selection -> `exp5_results.csv` |
+| `experiments/plot_exp5.py OUT [--L 2] [--p 1] [--source hardware]` | `exp5_retention_L*_p*.png`, `exp5_feasible_*`, `exp5_ratio_*`, `exp5_popt_*`, `exp5_summary.csv` |
+| `experiments/exp5_hardware.ipynb` | the whole flow from Jupyter |
+
+The IBM account must be saved once with `QiskitRuntimeService.save_account(...)`;
+never put the token in a script or notebook.
