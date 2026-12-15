@@ -88,11 +88,20 @@ def main(argv=None):
         jobs = [(sweep, i, k, cfg, tuple(a.variants), a.qaoa_max_N)
                 for i, cfg in enumerate(sweeps[sweep]) for k in range(a.instances)]
         t0 = time.perf_counter()
+        rows, done, step = [], 0, max(1, len(jobs) // 20)
+        print(f"{sweep}: {len(jobs)} instances started", flush=True)
         with Pool(a.workers) as pool:
-            rows = [r for rs in pool.imap_unordered(_job, jobs, chunksize=2) for r in rs]
+            for rs in pool.imap_unordered(_job, jobs, chunksize=1):
+                rows.extend(rs)
+                done += 1
+                if done % step == 0 or done == len(jobs):
+                    el = time.perf_counter() - t0
+                    eta = el / done * (len(jobs) - done)
+                    print(f"  {sweep}: {done}/{len(jobs)} ({100*done/len(jobs):.0f}%), "
+                          f"elapsed {el/60:.1f} min, about {eta/60:.1f} min left", flush=True)
         df = pd.DataFrame(rows).sort_values(["point", "instance", "method", "p"])
         df.to_csv(os.path.join(a.out_dir, f"exp1_{sweep}.csv"), index=False)
-        print(f"{sweep}: {len(jobs)} instances, {time.perf_counter()-t0:.0f} s", flush=True)
+        print(f"{sweep}: done, {len(jobs)} instances in {(time.perf_counter()-t0)/60:.1f} min", flush=True)
 
 
 if __name__ == "__main__":
